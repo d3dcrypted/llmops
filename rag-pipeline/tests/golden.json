@@ -1,0 +1,27 @@
+{
+  "note": "Synthetic corpus and paraphrased queries. The paraphrasing is deliberate: it gives lexical retrieval a real handicap, so the comparison is not a tie by construction. No real infrastructure, no credentials.",
+  "docs": {
+    "backup.md": "Nightly snapshots are copied to offsite storage and kept for thirty days. Weekly full copies are retained for six months. Restores are rehearsed once a quarter.",
+    "access.md": "Staff sign in with a hardware key; shared passwords are forbidden. Accounts are removed the day someone leaves the team. Privileged roles need a second approver.",
+    "network.md": "Guest devices are isolated on their own VLAN with no route to internal servers. Wireless access for visitors expires after eight hours.",
+    "printing.md": "Printers on the second floor need toner replaced roughly monthly. Jobs are released at the device with a badge tap.",
+    "leave.md": "Holiday requests are approved by the team lead at least two weeks ahead. Unused days do not carry over past March.",
+    "incident.md": "A suspected breach is reported to the on-call engineer within fifteen minutes. The first action is containment, not diagnosis.",
+    "data.md": "Customer records are classified and must not leave the region. Bulk exports require an approved ticket and are logged.",
+    "onboarding.md": "New joiners get their laptop on day one and finish security training within a fortnight.",
+    "monitoring.md": "Alerts fire into a shared channel; anything unacknowledged for half an hour escalates to the duty manager.",
+    "change.md": "Production changes need a reviewed pull request and a rollback plan. Deployments are frozen during the sales quarter close."
+  },
+  "cases": [
+    {"id": "q1", "query": "how long do we retain backups?", "relevant": ["backup.md#0"]},
+    {"id": "q2", "query": "what second factor is required to log in?", "relevant": ["access.md#0"]},
+    {"id": "q3", "query": "can visitors' laptops reach the servers?", "relevant": ["network.md#0"]},
+    {"id": "q4", "query": "who approves time off and how far in advance?", "relevant": ["leave.md#0"]},
+    {"id": "q5", "query": "how quickly must a suspected intrusion be escalated?", "relevant": ["incident.md#0"]},
+    {"id": "q6", "query": "may personal information be stored abroad?", "relevant": ["data.md#0"]},
+    {"id": "q7", "query": "when is it forbidden to ship to production?", "relevant": ["change.md#0"]},
+    {"id": "q8", "query": "what happens if nobody responds to a page?", "relevant": ["monitoring.md#0"]},
+    {"id": "q9", "query": "when does a new hire receive their computer?", "relevant": ["onboarding.md#0"]},
+    {"id": "q10", "query": "how is printing handled for confidential documents?", "relevant": ["printing.md#0"]}
+  ]
+}
