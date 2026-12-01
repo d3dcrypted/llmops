@@ -5,16 +5,21 @@ published as separate repositories and are merged here, history included, so the
 pieces can be read together, tested by one pipeline and versioned as a set.
 
 Nothing in this repository needs a GPU, an API key or a network call to run its
-tests. Every project is deliberately dependency-light, deterministic and
-provider-neutral: interfaces first, adapters later.
+default tests. Every project is deliberately dependency-light, deterministic and
+provider-neutral: interfaces first, adapters later. The retrieval stages
+additionally carry an opt-in live check that can be pointed at a local model
+server; the default test run skips it.
 
 ## What this is not
 
 These are small demos of the building blocks, not a production stack. No model
-is trained, fine-tuned or evaluated here. The projects are not wired to each
+is trained or fine-tuned here. The projects are not wired to each
 other: the flow described below is how they would fit, not something this
-repository runs end to end. Only `model-serving` runs a model, and it was
-checked with a 1 MB test model. Each project's README lists its own limits.
+repository runs end to end. Only `model-serving` and the opt-in retrieval check
+in `rag-pipeline` run a model: the serving stack was checked with a 1 MB test
+model, and the retrieval comparison was measured on ten synthetic cases, which
+is a smoke signal rather than a benchmark. Each project's README lists its own
+limits.
 
 ## Needs and gains
 
@@ -32,8 +37,9 @@ A document enters through `rag-pipeline`, which returns text with citations.
 `finetuning-lora` holds the contracts for the data and the experiments behind
 the model. `model-serving` exposes a model behind a compatible API and makes it
 observable. `evaluation-suite` decides whether a change is an improvement or a
-regression. `security-governance` sits across all of them: classify the input,
-apply policy, redact, keep an auditable record.
+regression, for answer text and for retrieval ranking. `security-governance` sits
+across all of them: classify the input, apply policy, redact, keep an auditable
+record.
 
 Each directory stands alone. Use one project, or use the set.
 
@@ -46,6 +52,10 @@ cd rag-pipeline && python3 -m unittest discover -s tests -v
 # everything
 for d in */; do echo "== $d"; (cd "$d" && python3 -m unittest discover -s tests) || exit 1; done
 ```
+
+To run the retrieval stages against a local model server — embeddings and the
+reranker, both opt-in — see the live check in
+[`rag-pipeline/README.md`](rag-pipeline/README.md).
 
 ## Layout
 
