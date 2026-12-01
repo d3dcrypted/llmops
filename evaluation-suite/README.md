@@ -17,10 +17,16 @@ The baseline scorer is deliberately simple and deterministic. Model-graded metri
 - [ ] provider adapters
 - [ ] cached responses
 - [x] regression thresholds
+- [x] retrieval hit@k, recall@k and MRR scoring
 - [ ] CI artifact
 - [ ] RAG faithfulness/context metrics
 
 `evaluate_cases()` produces deterministic per-case and aggregate metrics. `regression_passes()` evaluates explicit minimum thresholds. No model, provider, or network call is required.
+
+`retrieval_scores()` scores retrieval itself: hit@k, recall@k and reciprocal rank
+over chunk ids. Answer-text metrics cannot see a fluent answer built on the wrong
+chunk, which is why ranking is measured separately. `retrieval_regression_passes()`
+turns it into a gate.
 
 ## Limits
 

@@ -82,3 +82,25 @@ is a plan, only decisions already in force.
   them. `exact_match` stays the honest signal for short factual answers, and the
   semantic layer is on the roadmap.
 
+## 9. Retrieval is scored on chunk ids, and separately from the answer
+
+- **Decided by:** Human.
+- **Choice:** `RetrievalCase(case_id, relevant, retrieved)` holds chunk ids, and
+  `retrieval_scores()` reports hit@k, mean recall@k and MRR over them.
+  `retrieval_regression_passes()` gates on hit rate and MRR.
+- **Why:** token overlap answers "did the answer look right", never "did
+  retrieval find the right chunk". A retriever that returns nothing still produces
+  a fluent answer, and the two failures need separate numbers. Ids are opaque
+  strings, so a lexical retriever, an embedding retriever and a reranked run can
+  all be scored by the same function, and the suite stays independent of
+  `rag-pipeline`.
+- **Reciprocal rank next to hit@k:** hit@k saturates. On a small set every
+  configuration scores 1.0 and looks equal, while the rank of the correct chunk —
+  the thing a reranker is supposed to move — still differs.
+- **Rejected:** importing the retriever and running it here (couples the two
+  projects and drags in a model), and scoring retrieved text with the token
+  metrics (measurably the wrong question).
+- **Ceiling:** the metrics trust the labels. A mislabelled case is
+  indistinguishable from a retrieval miss, so the case set needs review before the
+  numbers are believed.
+
