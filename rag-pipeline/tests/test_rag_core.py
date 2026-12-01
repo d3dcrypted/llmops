@@ -1,7 +1,20 @@
 import tempfile
 import unittest
 from pathlib import Path
-from rag_core import chunk_text, ingest_file, lexical_retrieve, retrieve_with_citations
+from rag_core import (Chunk, chunk_text, embed_chunks, ingest_file, lexical_retrieve, rerank,
+                      retrieve_with_citations, vector_retrieve)
+
+TOY = {"car": [1.0, 0.0, 0.0], "automobile": [0.9, 0.1, 0.0],
+       "banana": [0.0, 1.0, 0.0], "fruit": [0.1, 0.9, 0.0]}
+
+def toy_embed(texts):
+    """Mean of word vectors; unknown words count as zero. Deterministic and offline."""
+    vectors = []
+    for text in texts:
+        words = [TOY.get(word, [0.0, 0.0, 0.0]) for word in text.lower().split()]
+        vectors.append([sum(column) / len(words) for column in zip(*words)] if words else [0.0, 0.0, 0.0])
+    return vectors
+
 
 class RagCoreTests(unittest.TestCase):
     def test_chunks_keep_source_and_overlap(self):
@@ -50,5 +63,35 @@ class RagCoreTests(unittest.TestCase):
         self.assertEqual(citations[0]["source"], "guide.md")
         self.assertEqual(citations[0]["chunk_index"], 0)
         self.assertEqual(citations[0]["text"], chunks[0].text)
+
+    def test_vector_retrieval_finds_synonym_lexical_misses(self):
+        """The point of the stage: "automobile" appears in no chunk, yet must reach the car chunk."""
+        chunks = [Chunk("a.md", 0, "banana fruit"), Chunk("b.md", 0, "car")]
+        vectors = embed_chunks(chunks, toy_embed)
+        self.assertEqual(lexical_retrieve("automobile", chunks), [])
+        self.assertEqual(vector_retrieve("automobile", chunks, vectors, toy_embed, 1)[0].source, "b.md")
+
+    def test_vector_retrieval_rejects_mismatched_index(self):
+        chunks = [Chunk("a.md", 0, "car")]
+        with self.assertRaises(ValueError): vector_retrieve("car", chunks, [], toy_embed)
+        with self.assertRaises(ValueError): vector_retrieve("car", chunks, [[1.0, 0.0]], toy_embed)
+        with self.assertRaises(ValueError): vector_retrieve("car", chunks, [[1.0, 0.0, 0.0]], toy_embed, 0)
+
+    def test_zero_vector_scores_zero_not_crash(self):
+        chunks = [Chunk("a.md", 0, "unknown"), Chunk("b.md", 0, "car")]
+        top = vector_retrieve("car", chunks, embed_chunks(chunks, toy_embed), toy_embed, 2)
+        self.assertEqual([c.source for c in top], ["b.md", "a.md"])
+
+    def test_rerank_promotes_best_scored_candidate(self):
+        candidates = [Chunk("b.md", 0, "chunk B"), Chunk("c.md", 0, "chunk C"), Chunk("a.md", 0, "chunk A")]
+        score = lambda query, texts: [0.1 if "B" in t else 0.2 if "C" in t else 0.9 for t in texts]
+        self.assertEqual([c.source for c in rerank("q", candidates, score, 3)], ["a.md", "c.md", "b.md"])
+
+    def test_rerank_truncates_and_validates(self):
+        candidates = [Chunk("a.md", 0, "x"), Chunk("b.md", 0, "y")]
+        self.assertEqual(len(rerank("q", candidates, lambda query, texts: [1.0, 0.5], 1)), 1)
+        self.assertEqual(rerank("q", [], lambda query, texts: [], 3), [])
+        with self.assertRaises(ValueError): rerank("q", candidates, lambda query, texts: [1.0], 2)
+        with self.assertRaises(ValueError): rerank("q", candidates, lambda query, texts: [1.0, 0.5], 0)
 
 if __name__ == "__main__": unittest.main()

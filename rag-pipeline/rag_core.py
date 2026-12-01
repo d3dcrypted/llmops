@@ -63,7 +63,59 @@ def lexical_retrieve(query: str, chunks: list[Chunk], top_k: int = 3) -> list[Ch
     scored.sort(key=lambda row: row[:3])
     return [row[3] for row in scored[:top_k]]
 
+def citations(chunks: list[Chunk]) -> list[dict]:
+    """Stable source coordinates plus the exact text, for any retriever's output."""
+    return [{"schema_version": 1, "source": c.source, "chunk_index": c.index, "text": c.text}
+            for c in chunks]
+
 def retrieve_with_citations(query: str, chunks: list[Chunk], top_k: int = 3) -> list[dict]:
     """Return retrieved text plus stable source coordinates for verification."""
-    return [{"schema_version": 1, "source": c.source, "chunk_index": c.index, "text": c.text}
-            for c in lexical_retrieve(query, chunks, top_k)]
+    return citations(lexical_retrieve(query, chunks, top_k))
+
+def _cosine(left: list[float], right: list[float]) -> float:
+    norm = math.hypot(*left) * math.hypot(*right)
+    return sum(x * y for x, y in zip(left, right)) / norm if norm else 0.0
+
+def embed_chunks(chunks: list[Chunk], embed) -> list[list[float]]:
+    """Embed the corpus once; the caller keeps the result next to the chunks."""
+    vectors = embed([c.text for c in chunks])
+    if len(vectors) != len(chunks):
+        raise ValueError("embedder returned a different number of vectors than chunks")
+    return vectors
+
+def vector_retrieve(query: str, chunks: list[Chunk], vectors: list[list[float]],
+                    embed, top_k: int = 3) -> list[Chunk]:
+    """Rank chunks by cosine similarity to the query embedding.
+
+    An embedding comparison matches meaning, not characters, so a query word that
+    never appears in the text can still find its chunk. The embedder arrives as a
+    callable to keep this module dependency-free and its tests offline.
+
+    ponytail: brute-force O(N*d) scan; add an ANN index when N passes ~50k chunks.
+    """
+    if top_k <= 0:
+        raise ValueError("top_k must be positive")
+    if len(vectors) != len(chunks):
+        raise ValueError("one vector per chunk required")
+    (query_vector,) = embed([query])
+    if any(len(v) != len(query_vector) for v in vectors):
+        raise ValueError("query and chunk vectors differ in dimension")
+    scored = sorted(((-_cosine(query_vector, v), c.source, c.index, c) for c, v in zip(chunks, vectors)),
+                    key=lambda row: row[:3])
+    return [row[3] for row in scored[:top_k]]
+
+def rerank(query: str, candidates: list[Chunk], score, top_k: int = 3) -> list[Chunk]:
+    """Reorder first-stage candidates by a query-chunk relevance score.
+
+    Retrieve wide, rerank narrow: a cross-encoder reads query and chunk together,
+    which is information a pairwise embedding comparison does not have.
+    """
+    if top_k <= 0:
+        raise ValueError("top_k must be positive")
+    if not candidates:
+        return []
+    scores = score(query, [c.text for c in candidates])
+    if len(scores) != len(candidates):
+        raise ValueError("scorer returned a different number of scores than candidates")
+    ranked = sorted(zip(scores, candidates), key=lambda pair: (-pair[0], pair[1].source, pair[1].index))
+    return [chunk for _, chunk in ranked[:top_k]]
