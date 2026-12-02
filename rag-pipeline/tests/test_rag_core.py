@@ -1,8 +1,9 @@
 import tempfile
 import unittest
 from pathlib import Path
-from rag_core import (Chunk, chunk_text, embed_chunks, ingest_file, lexical_retrieve, rerank,
-                      retrieve_with_citations, vector_retrieve)
+from rag_core import (Chunk, answerable, chunk_text, embed_chunks, hybrid_retrieve, ingest_file,
+                      lexical_retrieve, multi_query_retrieve, reciprocal_rank_fusion, rerank,
+                      rerank_with_scores, retrieve_with_citations, vector_retrieve)
 
 TOY = {"car": [1.0, 0.0, 0.0], "automobile": [0.9, 0.1, 0.0],
        "banana": [0.0, 1.0, 0.0], "fruit": [0.1, 0.9, 0.0]}
@@ -93,5 +94,44 @@ class RagCoreTests(unittest.TestCase):
         self.assertEqual(rerank("q", [], lambda query, texts: [], 3), [])
         with self.assertRaises(ValueError): rerank("q", candidates, lambda query, texts: [1.0], 2)
         with self.assertRaises(ValueError): rerank("q", candidates, lambda query, texts: [1.0, 0.5], 0)
+
+class HybridAndAbstainTests(unittest.TestCase):
+    def test_rrf_rewards_a_chunk_both_retrievers_rank(self):
+        c1, c2, c3 = Chunk("a.md", 0, "x"), Chunk("b.md", 0, "y"), Chunk("c.md", 0, "z")
+        fused = reciprocal_rank_fusion([[c1, c2], [c2, c3]], top_k=3)
+        self.assertEqual(fused[0].source, "b.md")  # in both lists, so ahead of either singleton
+        with self.assertRaises(ValueError): reciprocal_rank_fusion([[c1]], top_k=0)
+        with self.assertRaises(ValueError): reciprocal_rank_fusion([[c1]], k=0)
+
+    def test_hybrid_keeps_the_synonym_hit_lexical_misses(self):
+        chunks = [Chunk("a.md", 0, "banana fruit"), Chunk("b.md", 0, "car")]
+        vectors = embed_chunks(chunks, toy_embed)
+        self.assertEqual(lexical_retrieve("automobile", chunks), [])
+        self.assertEqual(hybrid_retrieve("automobile", chunks, vectors, toy_embed, 1)[0].source, "b.md")
+
+    def test_multi_query_fuses_the_rewrite(self):
+        chunks = [Chunk("a.md", 0, "banana"), Chunk("b.md", 0, "car")]
+        vectors = embed_chunks(chunks, toy_embed)
+        seen = []
+        rewrite = lambda query: (seen.append(query), ["automobile"])[1]
+        top = multi_query_retrieve("car", chunks, vectors, toy_embed, rewrite, top_k=2)
+        self.assertEqual(seen, ["car"])
+        self.assertEqual(top[0].source, "b.md")
+
+    def test_rerank_with_scores_orders_and_validates(self):
+        candidates = [Chunk("a.md", 0, "A"), Chunk("b.md", 0, "B")]
+        scored = rerank_with_scores("q", candidates, lambda query, texts: [0.2, 0.9])
+        self.assertEqual([(c.source, s) for c, s in scored], [("b.md", 0.9), ("a.md", 0.2)])
+        self.assertEqual(rerank_with_scores("q", [], lambda query, texts: []), [])
+        with self.assertRaises(ValueError):
+            rerank_with_scores("q", candidates, lambda query, texts: [1.0])
+
+    def test_answerable_abstains_below_threshold(self):
+        chunk = Chunk("a.md", 0, "text")
+        self.assertIsNone(answerable([(chunk, 0.3)], min_score=0.5))
+        self.assertIsNone(answerable([], min_score=0.5))
+        citations = answerable([(chunk, 0.8)], min_score=0.5)
+        self.assertEqual(citations[0]["source"], "a.md")
+
 
 if __name__ == "__main__": unittest.main()

@@ -13,7 +13,8 @@ import unittest
 from pathlib import Path
 
 from adapters import http_embedder, http_reranker
-from rag_core import chunk_text, embed_chunks, lexical_retrieve, rerank, vector_retrieve
+from rag_core import (chunk_text, embed_chunks, hybrid_retrieve, lexical_retrieve, rerank,
+                      vector_retrieve)
 
 EMBED_URL = os.environ.get("RAG_EMBED_URL", "")
 RERANK_URL = os.environ.get("RAG_RERANK_URL", "")
@@ -51,5 +52,13 @@ class LiveRetrievalTests(unittest.TestCase):
         reranked = hit_rate(lambda query: rerank(query, wide(query), score, 5))
         print(f"\nhit@5 vector={vector:.2f} vector+rerank={reranked:.2f}")
         self.assertGreaterEqual(reranked, vector)
+
+    def test_hybrid_reports_against_both_single_retrievers(self):
+        """Printed, not asserted: on this corpus hybrid may or may not beat vector. Measure, then say."""
+        lexical = hit_rate(lambda query: lexical_retrieve(query, self.chunks, 5))
+        vector = hit_rate(lambda query: vector_retrieve(query, self.chunks, self.vectors, self.embed, 5))
+        hybrid = hit_rate(lambda query: hybrid_retrieve(query, self.chunks, self.vectors, self.embed, 5))
+        print(f"\nhit@5 lexical={lexical:.2f} vector={vector:.2f} hybrid={hybrid:.2f}")
+        self.assertGreaterEqual(hybrid, max(lexical, vector) - 0.15)  # a sanity floor, not a claim
 
 if __name__ == "__main__": unittest.main()

@@ -14,6 +14,8 @@ jobs:
           - model-serving
           - rag-pipeline
           - security-governance
+          - semantic-cache
+          - text-to-sql
     defaults:
       run:
         working-directory: ${{ matrix.project }}
@@ -22,4 +24,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      # Only text-to-sql carries a requirements.txt (its pure-Python SQL parser).
+      - run: if [ -f requirements.txt ]; then python -m pip install -r requirements.txt; fi
       - run: python -m unittest discover -s tests -v

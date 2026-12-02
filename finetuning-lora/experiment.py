@@ -81,3 +81,21 @@ def load_plan(path: str | Path) -> LoraPlan:
     plan = LoraPlan(**{**data, "target_modules": tuple(data.get("target_modules", LoraPlan.target_modules))})
     plan.validate()
     return plan
+
+def peft_kwargs(plan: LoraPlan) -> dict:
+    """Map a LoraPlan to `peft.LoraConfig` keyword arguments.
+
+    A plain dict, so the mapping is tested without the library: the point is that the plan is
+    the single source of truth for the adapter, not a second config that can drift from it.
+    """
+    plan.validate()
+    return {"r": plan.rank, "lora_alpha": plan.alpha, "lora_dropout": plan.dropout,
+            "target_modules": list(plan.target_modules), "bias": "none", "task_type": "CAUSAL_LM"}
+
+def bnb_kwargs(plan: LoraPlan) -> dict | None:
+    """Map a LoraPlan to `transformers.BitsAndBytesConfig` keyword arguments, or None if not quantizing."""
+    plan.validate()
+    if not plan.quantize_4bit:
+        return None
+    return {"load_in_4bit": True, "bnb_4bit_quant_type": "nf4",
+            "bnb_4bit_use_double_quant": True, "bnb_4bit_compute_dtype": "bfloat16"}

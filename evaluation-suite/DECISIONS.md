@@ -104,3 +104,25 @@ is a plan, only decisions already in force.
   indistinguishable from a retrieval miss, so the case set needs review before the
   numbers are believed.
 
+## 10. An eval case is unreviewed until a human confirms it
+
+- **Decided by:** Human.
+- **Choice:** `draft_cases()` writes every generated case `reviewed: false`, and
+  `load_cases()` raises on any unreviewed case.
+- **Why:** an eval set scored against raw LLM drafts measures the draft model's
+  agreement with itself, not the system under test — and it fails silently, because
+  the numbers look healthy. A hard gate in code is the only reliable reviewer.
+- **Rejected:** a convention of "remember to check the drafts", and a warning log.
+
+## 11. The log source is redacted at ingest, and diffing is per case
+
+- **Decided by:** Human.
+- **Choice:** `load_logs(path, redact)` requires a callable redactor; `compare()`
+  reports regressed case ids, not just aggregate deltas.
+- **Why:** turning production prompts into eval data is exactly where personal data
+  leaks, so redaction is mandatory, not optional. And an aggregate hides a swap (one
+  case up, one down, same mean); the release gate needs the list of case ids that
+  moved the wrong way.
+- **Rejected:** reading logs with no redaction step, and gating on `mean_token_f1`
+  alone.
+

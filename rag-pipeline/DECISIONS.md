@@ -129,3 +129,35 @@ is a plan, only decisions already in force.
 - **Still open:** faithfulness and context-precision scoring, which need a
   generation adapter (roadmap). Retrieval ranking is scored in `evaluation-suite`.
 
+## 11. Hybrid retrieval is rank-fused; the rewrite runs before the index
+
+- **Decided by:** Human.
+- **Choice:** `hybrid_retrieve()` fuses the lexical and embedding rankings with
+  reciprocal rank fusion (k=60); `multi_query_retrieve()` runs the query and its
+  rewrites and fuses all of them; `answerable()` abstains below a rerank threshold.
+- **Why rank fusion, not score blending:** IDF weights and cosine similarities are
+  not on a common scale, so adding or averaging them compares a length to a
+  temperature. RRF needs only each list's order and rewards a chunk both retrievers
+  agree on. The rewrite is injected (`rewrite(query) -> list[str]`) because a terse
+  or ambiguous query searches for the wrong thing if embedded as written, and
+  rewriting is the model's job, not this file's.
+- **Measured** on `tests/golden.json` (20 cases: 10 paraphrase + 10 identifier,
+  `bge-m3`, 2026-12-02):
+
+  | configuration | hit@5 |
+  | --- | --- |
+  | IDF lexical | 0.75 |
+  | embeddings | 1.00 |
+  | hybrid (RRF) | 0.90 |
+
+- **Why the number is reported and not hidden:** hybrid did **not** beat pure
+  embeddings, and that is the honest result. With ten documents the candidate pool
+  is the whole corpus, so fusion has almost nothing to reorder and a single
+  lexical-only hit is enough to demote a correct chunk. Fusion is supposed to earn
+  its keep on identifier queries against a corpus much larger than the pool; this
+  corpus cannot show it. The capability ships ticked; the quality claim does not.
+- **Rejected:** blending the raw scores, and quietly dropping the measurement when it
+  failed to flatter the feature.
+- **Still open:** a corpus large enough (hundreds of chunks) to test the identifier
+  case, and a rewrite adapter measured against no rewrite.
+

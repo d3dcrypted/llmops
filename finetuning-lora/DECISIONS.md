@@ -41,14 +41,18 @@ is a plan, only decisions already in force.
   format is the part meant to survive.
 - **Rejected:** committing a pinned training environment with no adapter to run.
 
-## 5. Dataset licensing and contamination checks are an open item
+## 5. Contamination is checked in code; licensing verification is still open
 
 - **Decided by:** Human.
-- **Choice:** both are listed as unchecked roadmap items rather than assumed.
-- **Why:** the framework currently records a license string; it does not verify
-  that the data matches it, nor that evaluation sets were kept out of training.
-  Both are real gaps and naming them is the honest position.
-- **Rejected:** treating the license field as sufficient provenance.
+- **Choice:** `contamination()` compares normalised fingerprints of the training set
+  against a held-out eval set and names what leaked. License *verification* remains an
+  unchecked roadmap item.
+- **Why:** a training example that is also an eval example inflates the benchmark and
+  hides itself. That check is pure arithmetic and belongs in CI. Verifying that data
+  matches its declared license needs the data, which lives outside the repository, so it
+  stays named as an open gap rather than assumed.
+- **Rejected:** treating the license field as sufficient provenance, and a contamination
+  check that compares raw strings (a case or whitespace change would slip through).
 
 ## 6. Standard library only, tested in CI
 
@@ -81,4 +85,17 @@ is a plan, only decisions already in force.
   in a tested function, not in a sentence.
 - **Rejected:** shipping a training adapter to prove the point. It needs GPU
   dependencies and is already on the roadmap; the contract has to be right first.
+
+## 9. The library configs come from the plan, and the training loop stays out of CI
+
+- **Decided by:** Human.
+- **Choice:** `peft_kwargs(plan)` and `bnb_kwargs(plan)` return plain dicts;
+  `train.py` is GPU-only and excluded from test discovery.
+- **Why:** the plan must be the single source of truth for the adapter, so a second
+  config cannot drift from it — and a dict can be asserted on without importing `peft`.
+  The training loop needs torch, peft, bitsandbytes and a CUDA device; a CI that cannot
+  run it should not pretend to. The deterministic parts run everywhere; the loop is a
+  labelled contract a human runs on a rented GPU.
+- **Rejected:** importing the heavy libraries at module scope (breaks the offline
+  suite), and a mocked trainer that asserts nothing about the real loop.
 

@@ -9,6 +9,8 @@ A small, transparent retrieval-augmented generation reference implementation. Th
 - [x] dependency-free IDF-weighted baseline retriever
 - [x] embedding-backed retrieval (injected embedder; OpenAI-compatible HTTP adapter)
 - [x] second-stage reranking (injected scorer; `/v1/rerank` adapter)
+- [x] hybrid retrieval: reciprocal rank fusion of the lexical and embedding rankings
+- [x] query rewriting before the index (injected `rewrite(query) -> list[str]`; rankings fused)
 - [ ] generation adapter
 - [ ] faithfulness and context-precision evaluation (retrieval hit@k, recall@k and MRR now live in `evaluation-suite`)
 - [ ] REST API and container deployment
@@ -58,13 +60,17 @@ docker run --rm -p 127.0.0.1:8012:8012 -v /models:/models:ro \
   -m /models/bge-reranker-v2-m3-Q8_0.gguf --reranking --host 0.0.0.0 --port 8012
 ```
 
-`tests/golden.json` is a synthetic corpus with paraphrased queries, which gives
-lexical retrieval a real handicap so the comparison is not a tie by construction.
-On ten cases it measured hit@5 0.60 for lexical retrieval against 1.00 for
-embeddings, with MRR 0.467 against 0.933. Reranking changed nothing on that set
-(1.00, MRR 0.920); the corpus is smaller than the candidate pool, so there was
-little for it to fix. Ten cases is a smoke signal, not a benchmark. See
-`DECISIONS.md` for the raw numbers.
+`tests/golden.json` is a synthetic corpus: twenty cases, half paraphrases and half
+identifier queries (a rare exact token, where lexical should win). It gives lexical
+retrieval a real handicap so a comparison is not a tie by construction. On the twenty
+cases it measured hit@5 **0.75 lexical, 1.00 embeddings, 0.90 hybrid**, and MRR 0.467
+against 0.933 for embeddings. Hybrid retrieval did **not** beat pure embeddings here:
+with only ten documents the candidate pool is the whole corpus, so fusion has almost
+nothing to reorder and a single lexical-only hit is enough to push a correct chunk down.
+The identifier cases are where fusion is supposed to help, and a ten-document corpus is
+too small to show it. The number is reported as measured, not as hoped. Reranking was
+not re-measured (the rerank server was down); on the earlier ten cases it changed
+nothing. Ten or twenty cases is a smoke signal, not a benchmark. See `DECISIONS.md`.
 
 ## Authorship
 

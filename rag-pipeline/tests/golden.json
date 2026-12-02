@@ -1,5 +1,5 @@
 {
-  "note": "Synthetic corpus and paraphrased queries. The paraphrasing is deliberate: it gives lexical retrieval a real handicap, so the comparison is not a tie by construction. No real infrastructure, no credentials.",
+  "note": "Synthetic corpus and paraphrased queries. The paraphrasing is deliberate: it gives lexical retrieval a real handicap, so a comparison is not a tie by construction. Identifier queries (a rare exact token) are included on purpose too, because that is where lexical wins and a hybrid should show its value. No real infrastructure, no credentials.",
   "docs": {
     "backup.md": "Nightly snapshots are copied to offsite storage and kept for thirty days. Weekly full copies are retained for six months. Restores are rehearsed once a quarter.",
     "access.md": "Staff sign in with a hardware key; shared passwords are forbidden. Accounts are removed the day someone leaves the team. Privileged roles need a second approver.",
@@ -22,6 +22,16 @@
     {"id": "q7", "query": "when is it forbidden to ship to production?", "relevant": ["change.md#0"]},
     {"id": "q8", "query": "what happens if nobody responds to a page?", "relevant": ["monitoring.md#0"]},
     {"id": "q9", "query": "when does a new hire receive their computer?", "relevant": ["onboarding.md#0"]},
-    {"id": "q10", "query": "how is printing handled for confidential documents?", "relevant": ["printing.md#0"]}
+    {"id": "q10", "query": "how is printing handled for confidential documents?", "relevant": ["printing.md#0"]},
+    {"id": "q11", "query": "what does the VLAN isolate and from what?", "relevant": ["network.md#0"]},
+    {"id": "q12", "query": "toner replacement interval", "relevant": ["printing.md#0"]},
+    {"id": "q13", "query": "must customer data stay in the country?", "relevant": ["data.md#0"]},
+    {"id": "q14", "query": "how are jobs released at the printer", "relevant": ["printing.md#0"]},
+    {"id": "q15", "query": "what do staff sign in with", "relevant": ["access.md#0"]},
+    {"id": "q16", "query": "what is needed before a production deploy", "relevant": ["change.md#0"]},
+    {"id": "q17", "query": "when do new joiners get a laptop", "relevant": ["onboarding.md#0"]},
+    {"id": "q18", "query": "quarterly restore rehearsal", "relevant": ["backup.md#0"]},
+    {"id": "q19", "query": "how long before an unacknowledged alert escalates", "relevant": ["monitoring.md#0"]},
+    {"id": "q20", "query": "who must approve a privileged role", "relevant": ["access.md#0"]}
   ]
 }

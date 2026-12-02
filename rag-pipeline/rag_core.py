@@ -119,3 +119,77 @@ def rerank(query: str, candidates: list[Chunk], score, top_k: int = 3) -> list[C
         raise ValueError("scorer returned a different number of scores than candidates")
     ranked = sorted(zip(scores, candidates), key=lambda pair: (-pair[0], pair[1].source, pair[1].index))
     return [chunk for _, chunk in ranked[:top_k]]
+
+def reciprocal_rank_fusion(rankings: list[list[Chunk]], k: int = 60, top_k: int = 3) -> list[Chunk]:
+    """Fuse several rankings of the same chunks into one, by rank.
+
+    Rank-based, not score-based: IDF weights and cosine similarities live on different
+    scales, so blending the numbers compares a length to a temperature. Reciprocal rank
+    fusion needs only each list's order, the one thing every retriever produces comparably,
+    and it rewards a chunk that several retrievers agree on.
+    """
+    if top_k <= 0 or k <= 0:
+        raise ValueError("top_k and k must be positive")
+    scores: dict[tuple, float] = {}
+    seen: dict[tuple, Chunk] = {}
+    for ranking in rankings:
+        for rank, chunk in enumerate(ranking, 1):
+            key = (chunk.source, chunk.index)
+            seen.setdefault(key, chunk)
+            scores[key] = scores.get(key, 0.0) + 1.0 / (k + rank)
+    ordered = sorted(seen, key=lambda key: (-scores[key], key[0], key[1]))
+    return [seen[key] for key in ordered[:top_k]]
+
+def hybrid_retrieve(query: str, chunks: list[Chunk], vectors: list[list[float]], embed,
+                    top_k: int = 3, k: int = 60) -> list[Chunk]:
+    """Fuse lexical and embedding retrieval of the same query with reciprocal rank fusion.
+
+    Lexical catches the rare exact token (an id, a hostname); embeddings catch the
+    paraphrase. Neither wins everywhere, which is the reason to fuse rather than pick.
+    """
+    if top_k <= 0:
+        raise ValueError("top_k must be positive")
+    if not chunks:
+        return []
+    width = min(len(chunks), max(top_k * 4, 10))
+    return reciprocal_rank_fusion(
+        [lexical_retrieve(query, chunks, width),
+         vector_retrieve(query, chunks, vectors, embed, width)], k, top_k)
+
+def multi_query_retrieve(query: str, chunks: list[Chunk], vectors: list[list[float]], embed,
+                         rewrite, top_k: int = 3, k: int = 60) -> list[Chunk]:
+    """Retrieve for the query and its rewrites, then fuse the rankings.
+
+    The rewrite runs before the index is touched: a terse or ambiguous query embedded as
+    written searches for the wrong thing. `rewrite(query) -> list[str]` is injected, so the
+    module stays dependency-free and query rewriting stays the model's job, not this file's.
+    """
+    if top_k <= 0:
+        raise ValueError("top_k must be positive")
+    if not chunks:
+        return []
+    width = min(len(chunks), max(top_k * 4, 10))
+    variants = [query, *rewrite(query)]
+    return reciprocal_rank_fusion(
+        [hybrid_retrieve(variant, chunks, vectors, embed, width, k) for variant in variants], k, top_k)
+
+def rerank_with_scores(query: str, candidates: list[Chunk], score) -> list[tuple[Chunk, float]]:
+    """Like rerank(), but keeps each candidate's score so a caller can threshold on it."""
+    if not candidates:
+        return []
+    scores = score(query, [c.text for c in candidates])
+    if len(scores) != len(candidates):
+        raise ValueError("scorer returned a different number of scores than candidates")
+    ranked = sorted(zip(candidates, scores), key=lambda pair: (-pair[1], pair[0].source, pair[0].index))
+    return [(chunk, value) for chunk, value in ranked]
+
+def answerable(scored: list[tuple[Chunk, float]], min_score: float):
+    """Citations for the top chunk if it clears min_score, otherwise None.
+
+    Abstaining is a feature: an answer built on a chunk the reranker scored low is a
+    confident wrong answer. Callers should return "not enough evidence" on None instead of
+    generating prose over a weak hit.
+    """
+    if scored and scored[0][1] >= min_score:
+        return citations([scored[0][0]])
+    return None
